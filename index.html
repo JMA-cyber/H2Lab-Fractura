@@ -166,7 +166,7 @@ dialog{border:0;border-radius:12px;padding:8px;max-width:92vw}dialog::backdrop{b
 .rsec{margin-bottom:5mm}
 .rcols{display:grid;grid-template-columns:1fr 1fr;gap:5mm}.rcols>div{min-width:0}
 .rt{width:100%;font-size:8.8pt}.rt th,.rt td{padding:2.2px 6px;border:1px solid #d6d3ca;text-align:left;vertical-align:top}
-.rt th{background:#f3f1ea;font-weight:500;width:50%}.rt td.user{color:#0f3d73;font-weight:600}.rt.two th{width:38%}
+.rt th{background:#f3f1ea;font-weight:500;width:50%}.rt td.user{color:#0f3d73;font-weight:600}.rt.two th{width:38%}.rt.eq th{width:25%}.rt.eq td{width:75%;line-height:1.25}.eqrow{display:flex;justify-content:space-between;align-items:center;gap:10px}.eqrow>i{font-style:normal;font-size:8pt;color:#555b64;white-space:nowrap}.eqk{font-size:8pt;color:#3f4650;margin-top:2px}.fr{display:inline-block;vertical-align:middle;text-align:center;margin:0 2px}.fr>span{display:block;padding:0 3px;line-height:1.2}.fr>span:first-child{border-bottom:1px solid currentColor}.fr>span+span{padding-top:3px}
 .rt thead th{background:#e6e3d9;font-weight:700;width:auto}
 .rt.pts td{text-align:center}.rt.pts{margin:2mm 0}
 .rkpis{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm}
@@ -363,7 +363,7 @@ const L = {
   'err.E_BL_ELASTIC': ['LLD₀: pocos puntos en el ajuste elástico inicial (mín. 5).', 'LLD₀: too few points in the initial elastic fit (min. 5).'], 'err.E_BL_NODEV': ['LLD₀: la curva no se separa de la tendencia elástica en el intervalo.', 'LLD₀: the curve does not depart from the elastic trend within the range.'], 'bl.twoManual': ['Dos tangentes (ventanas manuales)', 'Two tangents (manual windows)'], 'bl.twoAuto': ['Dos tangentes (automático)', 'Two tangents (automatic)'], 'bl.segmented': ['Regresión segmentada continua', 'Continuous segmented regression'],
   'dcpd.slopeInfo': ['Pendiente elástica P–LLD {0} N/mm · {3} % = {1} N/mm · R² {2}', 'P–LLD elastic slope {0} N/mm · {3}% = {1} N/mm · R² {2}'],
   'dcpd.fitInfo': ['Pendientes {0} / {1} µV/mm · R² {2} / {3}', 'Slopes {0} / {1} µV/mm · R² {2} / {3}'], 'dcpd.compare': ['Comparar métodos (LLD₀, V₀, JQ)', 'Compare methods (LLD₀, V₀, JQ)'],
-  'dcpd.cMethod': ['Método', 'Method'], 'dcpd.cLld': ['LLD₀ (mm)', 'LLD₀ (mm)'], 'dcpd.cV0': ['V₀ (µV)', 'V₀ (µV)'], 'dcpd.cJq': ['JQ (kJ/m²)', 'JQ (kJ/m²)'], 'dcpd.cDaq': ['ΔaQ (mm)', 'ΔaQ (mm)'],
+  'dcpd.cMethod': ['Método', 'Method'], 'dcpd.cLld': ['LLD₀ (mm)', 'LLD₀ (mm)'], 'dcpd.cA0bl': ['a<sub>0,bl</sub> (mm)', 'a<sub>0,bl</sub> (mm)'], 'dcpd.cV0': ['V₀ (µV)', 'V₀ (µV)'], 'dcpd.cJq': ['JQ (kJ/m²)', 'JQ (kJ/m²)'], 'dcpd.cDaq': ['ΔaQ (mm)', 'ΔaQ (mm)'],
   'dcpd.range': ['Intervalo de JQ entre métodos: {0} – {1} kJ/m² ({2} % del mínimo).', 'JQ range between methods: {0} – {1} kJ/m² ({2} % of the minimum).'],
   'dcpd.cAdj': ['Ajuste con la fisura óptica final (A18.17)', 'Final optical crack adjustment (A18.17)'], 'dcpd.afMeasured': ['aₚ medida (óptica)', 'Measured aₚ (optical)'], 'dcpd.afPred': ['aₚ’ predicha por DCPD', 'DCPD-predicted aₚ’'], 'dcpd.a1816': ['Validez de la predicción (A18.16.2)', 'Prediction validity (A18.16.2)'],
   'dcpd.diff': ['|Δa pred − Δa med|', '|Δa pred − Δa meas|'], 'dcpd.allow': ['Límite admisible', 'Allowable limit'], 'dcpd.result': ['Resultado', 'Result'], 'dcpd.notAssess': ['No evaluable', 'Not assessable'], 'dcpd.factor': ['Factor de ajuste', 'Adjustment factor'], 'dcpd.apply': ['Aplicar el ajuste con la medida óptica', 'Apply the optical adjustment'],
@@ -911,7 +911,7 @@ function compareBl(S, R) {
     const z = m === 'manual' ? { bl: num(S.dc.blManual || S.dc.bl) } : blCompute(R.P, R.cfg, m);
     if (z.error || !(z.bl >= 0)) { rows.push({ method: m, err: z.error || 'E_BL_MANUAL' }); continue; }
     const sol = R.inp.valid ? solveCase(R.inp, R.P, z.bl) : null;
-    rows.push({ method: m, bl: z.bl, V0: sol?.dc?.V0, jq: sol?.jr?.jq, daq: sol?.jr?.xq, n: sol?.jr?.selected?.length, fitA: z.fitA, fitB: z.fitB });
+    rows.push({ method: m, bl: z.bl, a0bl: sol?.dc?.a0bl, V0: sol?.dc?.V0, jq: sol?.jr?.jq, daq: sol?.jr?.xq, n: sol?.jr?.selected?.length, fitA: z.fitA, fitB: z.fitB });
   }
   return rows;
 }
@@ -1772,8 +1772,8 @@ VIEWS.dcpd = {
   renderCmp(el) {
     el.replaceChildren(); if (!R.P || !R.cfg) return;
     const rows = compareBl(S, R), tb = h('tbody');
-    for (const r of rows) tb.append(h('tr', { title: r.err ? errText(r.err) : '' }, h('td', null, t('bl.' + ({ 'two-manual': 'twoManual', 'two-auto': 'twoAuto', 'elastic-5': 'elastic5', 'slope-95': 'slope95', 'slope-90': 'slope90' }[r.method] || r.method))), h('td', { class: 'num' }, fmt(r.bl, 4)), h('td', { class: 'num' }, fmt(r.V0, 3)), h('td', { class: 'num' }, fmt(r.jq, 2)), h('td', { class: 'num' }, fmt(r.daq, 3))));
-    el.append(h('table', { class: 'cmp' }, h('thead', null, h('tr', null, ['dcpd.cMethod', 'dcpd.cLld', 'dcpd.cV0', 'dcpd.cJq', 'dcpd.cDaq'].map(k => h('th', { html: t(k) })))), tb));
+    for (const r of rows) tb.append(h('tr', { title: r.err ? errText(r.err) : '' }, h('td', null, t('bl.' + ({ 'two-manual': 'twoManual', 'two-auto': 'twoAuto', 'elastic-5': 'elastic5', 'slope-95': 'slope95', 'slope-90': 'slope90' }[r.method] || r.method))), h('td', { class: 'num' }, fmt(r.bl, 4)), h('td', { class: 'num' }, fmt(r.a0bl, 3)), h('td', { class: 'num' }, fmt(r.V0, 3)), h('td', { class: 'num' }, fmt(r.jq, 2)), h('td', { class: 'num' }, fmt(r.daq, 3))));
+    el.append(h('table', { class: 'cmp' }, h('thead', null, h('tr', null, ['dcpd.cMethod', 'dcpd.cLld', 'dcpd.cA0bl', 'dcpd.cV0', 'dcpd.cJq', 'dcpd.cDaq'].map(k => h('th', { html: t(k) })))), tb));
     const j = rows.map(r => r.jq).filter(fin);
     if (j.length > 1) { const lo = Math.min(...j), hi = Math.max(...j); el.append(h('small', { class: 'meta' }, t('dcpd.range', fmt(lo, 2), fmt(hi, 2), fmt(100 * (hi - lo) / lo, 1)))); }
   },
@@ -2036,7 +2036,20 @@ function renderReport(doc) {
   // ---- 6 DCPD
   const s6 = rsec('r.s7', 'pagebreak');
   s6.append(rt2([['dcpd.calMethod', t(S.dc.method === 'johnson' ? 'dcpd.johnson' : 'dcpd.fem')], ['dcpd.blMethod', t('bl.' + ({ 'two-manual': 'twoManual', 'two-auto': 'twoAuto' }[S.dc.blMethod] || S.dc.blMethod))], ['~LLD₀ (mm)', f3(dc?.ref?.finalD)], ['~V₀ (µV)', fmt(dc?.V0, 6)], ['~a<sub>0,bl</sub> (mm)', fmt(dc?.a0bl, 5)], ['~V̄ (µV)', fmt(dc?.bar, 6)], ['r.optAdj', adj ? (adj.applied ? t('dcpd.adjOn') : t('dcpd.adjOff')) : '—'], ['dcpd.factor', fmt(adj?.factor, 5)]]));
-  s6.append(rt([['r.calEq', S.dc.method === 'johnson' ? 'a = (2W/π)·acos[cosh(πy/2W) / cosh((V/V₀)·acosh(cosh(πy/2W)/cos(πa₀,bl/2W)))]' : 'a/W = −0,5051 + 0,8857·z − 0,1398·z² + 0,0002398·z³ ; z = V/V̄'], ['r.refEq', 'V̄ = V₀ / (0,5766 + 1,9169·x − 1,0712·x² + 1,6898·x³) ; x = a₀,bl/W']]));
+  {
+    const dn = x => { const v = String(x); return es ? v.replace('.', ',') : v; }, fr = (n, d) => `<span class="fr"><span>${n}</span><span>${d}</span></span>`;
+    const ov = '<span style="text-decoration:overline">V</span>', xw = `(${fr('a<sub>0,bl</sub>', 'W')})`, vv = `(${fr('V', ov)})`;
+    const row = (lab, eq, num, k) => h('tr', null, h('th', { scope: 'row', html: t(lab) }), h('td', { html: `<div class="eqrow"><span>${eq}</span><i>${num}</i></div>` + (k ? `<div class="eqk">${k}</div>` : '') }));
+    const tbq = h('tbody');
+    if (S.dc.method === 'johnson') {
+      const c = `${fr('πy', '2W')}`;
+      tbq.append(row('r.calEq', `${fr('a', 'W')} = ${fr('2', 'π')} · cos<sup>−1</sup> [ ${fr('cosh(' + c + ')', 'cosh( ' + fr('V', 'V<sub>0</sub>') + ' · cosh<sup>−1</sup>[ ' + fr('cosh(' + c + ')', 'cos( ' + fr('πa<sub>0,bl</sub>', '2W') + ' )') + ' ] )')} ]`, '(A18.8)', es ? 'y = semidistancia entre los puntos de medida de tensión' : 'y = half-distance between the voltage measurement points'));
+    } else {
+      tbq.append(row('r.calEq', `${fr('a', 'W')} = B<sub>0</sub> + B<sub>1</sub>${vv} + B<sub>2</sub>${vv}<sup>2</sup> + B<sub>3</sub>${vv}<sup>3</sup>`, '(A18.9)', `B<sub>0</sub> = ${dn('−0.5051')} ; B<sub>1</sub> = ${dn('0.8857')} ; B<sub>2</sub> = ${dn('−0.1398')} ; B<sub>3</sub> = ${dn('0.0002398')} · ${es ? 'válida para' : 'valid for'} ${dn('0.24')} ≤ a/W ≤ ${dn('0.7')}`));
+      tbq.append(row('r.refEq', `${ov} = ${fr('V<sub>0</sub>', 'A<sub>0</sub> + A<sub>1</sub>' + xw + ' + A<sub>2</sub>' + xw + '<sup>2</sup> + A<sub>3</sub>' + xw + '<sup>3</sup>')}`, '(A18.10)', `A<sub>0</sub> = ${dn('0.5766')} ; A<sub>1</sub> = ${dn('1.9169')} ; A<sub>2</sub> = ${dn('−1.0712')} ; A<sub>3</sub> = ${dn('1.6898')}`));
+    }
+    s6.append(h('table', { class: 'rt eq' }, tbq));
+  }
   doc.append(s6);
 
   // ---- 7 resultados
